@@ -25,8 +25,8 @@ final class KWayMerge<T> implements Iterator<T> {
 
     /** Puts the next item of a source, if it has one, on the heap. */
     private void pull(int source) {
-        Iterator<T> items = sources.get(source);
-        if (items.hasNext()) heads.add(new Head<>(items.next(), source));
+        // TODO: put the next item of this source, if any, on the heap.
+        throw new UnsupportedOperationException("TODO");
     }
 
     @Override public boolean hasNext() {
@@ -34,9 +34,7 @@ final class KWayMerge<T> implements Iterator<T> {
     }
 
     @Override public T next() {
-        Head<T> smallest = heads.poll();
-        if (smallest == null) throw new NoSuchElementException();
-        pull(smallest.source());
-        return smallest.item();
+        // TODO: take the smallest head, refill from the source it came from, return it.
+        throw new UnsupportedOperationException("TODO");
     }
 }

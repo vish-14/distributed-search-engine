@@ -26,15 +26,8 @@ final class TopK {
     }
 
     void offer(int doc, double score) {
-        if (size < k) {
-            docs[size] = doc;
-            scores[size] = score;
-            siftUp(size++);
-        } else if (score > scores[0] || (score == scores[0] && doc < docs[0])) {
-            docs[0] = doc;
-            scores[0] = score;
-            siftDown(0);
-        }
+        // TODO: add while there is room, otherwise replace the worst entry if the new one beats it.
+        throw new UnsupportedOperationException("TODO");
     }
 
     /** The score a new document has to beat, or minus infinity while there is still room. */
@@ -57,30 +50,18 @@ final class TopK {
 
     /** True if slot a must leave the heap before slot b. */
     private boolean worse(int a, int b) {
-        if (scores[a] != scores[b]) return scores[a] < scores[b];
-        return docs[a] > docs[b];
+        // TODO: lower score is worse; on a tie the larger document number is worse.
+        throw new UnsupportedOperationException("TODO");
     }
 
     private void siftUp(int i) {
-        while (i > 0) {
-            int parent = (i - 1) / 2;
-            if (!worse(i, parent)) return;
-            swap(i, parent);
-            i = parent;
-        }
+        // TODO: swap with the parent, at (i - 1) / 2, while this entry is worse.
+        throw new UnsupportedOperationException("TODO");
     }
 
     private void siftDown(int i) {
-        while (true) {
-            int worst = i;
-            int left = 2 * i + 1;
-            int right = left + 1;
-            if (left < size && worse(left, worst)) worst = left;
-            if (right < size && worse(right, worst)) worst = right;
-            if (worst == i) return;
-            swap(i, worst);
-            i = worst;
-        }
+        // TODO: swap with the worse child, at 2i + 1 or 2i + 2, until neither child is worse.
+        throw new UnsupportedOperationException("TODO");
     }
 
     private void swap(int a, int b) {

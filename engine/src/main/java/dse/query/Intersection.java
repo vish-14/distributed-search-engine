@@ -38,17 +38,8 @@ final class Intersection implements DocIterator {
 
     /** Smallest document >= candidate that every input contains. */
     private int firstCommonFrom(int candidate) {
-        int i = 1;
-        while (i < inputs.length && candidate != NO_MORE_DOCS) {
-            int found = inputs[i].advance(candidate);
-            if (found == candidate) {
-                i++;
-            } else {
-                candidate = inputs[0].advance(found);
-                i = 1;
-            }
-        }
-        return candidate;
+        // TODO: leapfrog. Advance each input to the candidate; if one lands further on, start again from there.
+        throw new UnsupportedOperationException("TODO");
     }
 
     @Override public long cost() {
