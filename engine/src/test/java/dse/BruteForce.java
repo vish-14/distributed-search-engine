@@ -7,6 +7,7 @@ import dse.query.SearchResult;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -18,9 +19,12 @@ import java.util.TreeMap;
  */
 public final class BruteForce {
     private final Map<String, List<String>> docs = new TreeMap<>();
+    private final Map<String, Long> docFreqs = new HashMap<>();  // counted once per term
+    private final double averageLength;
 
     public BruteForce(Collection<Document> documents) {
         for (Document d : documents) docs.put(d.id(), new Analyzer().analyze(d.title() + " " + d.body()));
+        averageLength = docs.values().stream().mapToInt(List::size).average().orElse(0);
     }
 
     /** Score of every matching document, by id. */
@@ -53,8 +57,7 @@ public final class BruteForce {
 
     private double bm25(String term, List<String> tokens) {
         double n = docs.size();
-        double df = docs.values().stream().filter(d -> d.contains(term)).count();
-        double averageLength = docs.values().stream().mapToInt(List::size).average().orElseThrow();
+        double df = docFreqs.computeIfAbsent(term, t -> docs.values().stream().filter(d -> d.contains(t)).count());
         double tf = Collections.frequency(tokens, term);
         double idf = Math.log(1 + (n - df + 0.5) / (df + 0.5));
         return idf * tf * 2.2 / (tf + 1.2 * (0.25 + 0.75 * tokens.size() / averageLength));
