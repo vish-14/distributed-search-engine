@@ -10,6 +10,7 @@ import dse.query.SearchResult.Hit;
 import dse.score.Similarity;
 import dse.storage.SearchIndex.Options;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -70,6 +71,32 @@ class ConcurrencyTest {
     private static void addBatch(SearchIndex index, int batch) throws IOException {
         for (int i = 0; i < 20; i++) index.add(doc("d" + i, "common batch" + batch));
         index.commit();
+    }
+
+    @Test void deletesDuringAMergeAreNotLost() throws IOException {
+        try (SearchIndex index = SearchIndex.open(dir, MANUAL)) {
+            for (String id : List.of("a1", "a2", "b1", "c1", "c2")) {
+                index.add(doc(id, "x"));
+                if (!id.equals("a1") && !id.equals("c1")) index.commit();  // segments a1 a2 | b1 | c1 c2
+            }
+            index.beforePublishMerge = () -> {
+                try {
+                    index.delete("a1");  // one document of a segment
+                    index.delete("b1");  // a whole segment, which the commit then drops
+                    index.add(doc("c2", "x replaced"));
+                    index.commit();
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            };
+            index.mergeAll();
+            SearchResult result = index.search(QueryParser.parse("x"), 10, Similarity.BM25);
+            assertEquals(List.of("a2", "c1", "c2"), result.hits().stream().map(Hit::id).sorted().toList());
+            assertEquals(1, index.search(QueryParser.parse("replaced"), 10, Similarity.BM25).totalHits());
+        }
+        try (SearchIndex index = SearchIndex.open(dir, MANUAL)) {
+            assertEquals(3, index.stats().liveDocs());
+        }
     }
 
     @Test void backgroundMergesKeepTheSegmentCountSmallAndRemoveOldFiles() throws IOException {

@@ -62,6 +62,9 @@ public final class SearchIndex implements Closeable {
 
     private volatile Snapshot snapshot;
 
+    /** Lets a test change the index at the worst moment: merged file written, not yet published. */
+    Runnable beforePublishMerge = () -> { };
+
     // Guarded by "this".
     private InMemoryIndex buffer = new InMemoryIndex();
     private Set<String> bufferedIds = new HashSet<>();
@@ -339,6 +342,7 @@ public final class SearchIndex implements Closeable {
             int[][] newDocs = SegmentMerger.merge(inputs, directory, name);  // slow; writers continue
             SegmentReader merged = new SegmentReader(directory, name);
             try {
+                beforePublishMerge.run();
                 publishMerge(inputs, merged, newDocs);
             } finally {
                 merged.release();  // the snapshot holds its own reference
