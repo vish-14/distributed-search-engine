@@ -26,6 +26,11 @@ public final class Main {
         switch (args[0]) {
             case "extract" -> System.out.println(Corpus.extract(Path.of(args[1]), Path.of(args[2])) + " articles");
             case "queries" -> QuerySet.generate(Path.of(args[1]), Path.of(args[2]));
+            case "rare-queries" -> {
+                try (SearchIndex index = open(Path.of(args[1]))) {
+                    QuerySet.rareAndCommon(index, Path.of(args[2]), Path.of(args[3]));
+                }
+            }
             case "build" -> build(Path.of(args[1]), Path.of(args[2]));
             case "build-lucene" -> buildLucene(Path.of(args[1]), Path.of(args[2]));
             case "latency" -> {
@@ -42,7 +47,7 @@ public final class Main {
                 for (int entries : new int[] {0, 200}) {
                     try (SearchIndex index = SearchIndex.open(Path.of(args[1]),
                             new SearchIndex.Options(BUFFER_MB << 20, 8, true, entries))) {
-                        Latency.zipfReplay("warm-up", Path.of(args[2]), 20_000, q -> index.search(q, K, Similarity.BM25));
+                        Latency.zipfReplay("Warm-up, ignore", Path.of(args[2]), 20_000, q -> index.search(q, K, Similarity.BM25));
                     }
                     // Reopen, so that the measured run starts with an empty cache but compiled code.
                     try (SearchIndex index = SearchIndex.open(Path.of(args[1]),
