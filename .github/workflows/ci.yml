@@ -1,0 +1,29 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+
+permissions: { contents: read }
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose up --build --detach --wait shard1 shard2 shard3 coordinator
+      - run: docker compose run --rm seed
+      - name: Search all shards
+        run: curl -fsS 'http://localhost:8080/search?q=index' | tee /dev/stderr | grep '"partial":false'
+      - name: Stop one shard, expect partial results
+        run: |
+          docker compose stop shard2
+          curl -fsS 'http://localhost:8080/search?q=index' | tee /dev/stderr | grep '"partial":true'
