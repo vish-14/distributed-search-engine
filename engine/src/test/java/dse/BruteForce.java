@@ -68,7 +68,9 @@ public final class BruteForce {
         Map<String, Double> expected = search(query);
         List<Double> best = new ArrayList<>(expected.values());
         best.sort(Collections.reverseOrder());
-        if (actual.totalHits() != expected.size()) {
+        boolean totalIsRight = actual.totalIsExact()
+                ? actual.totalHits() == expected.size() : actual.totalHits() <= expected.size();
+        if (!totalIsRight) {
             throw new AssertionError(query + ": expected " + expected.size() + " hits, got " + actual.totalHits());
         }
         if (actual.hits().size() != Math.min(k, best.size())) {

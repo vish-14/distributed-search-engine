@@ -8,11 +8,13 @@ import dse.score.Similarity.TermScorer;
 final class TermIterator implements ScoredIterator {
     private final Postings postings;
     private final TermScorer scorer;
+    private final double maxScore;
     private final LeafIndex leaf;
 
-    TermIterator(Postings postings, TermScorer scorer, LeafIndex leaf) {
+    TermIterator(Postings postings, TermScorer scorer, double maxScore, LeafIndex leaf) {
         this.postings = postings;
         this.scorer = scorer;
+        this.maxScore = maxScore;
         this.leaf = leaf;
     }
 
@@ -22,6 +24,10 @@ final class TermIterator implements ScoredIterator {
 
     @Override public double score() {
         return scorer.score(postings.freq(), leaf.docLength(postings.doc()));
+    }
+
+    @Override public double maxScore() {
+        return maxScore;
     }
 
     @Override public int doc() {

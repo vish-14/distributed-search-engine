@@ -24,6 +24,10 @@ final class Corpus {
     private Corpus() {}
 
     static int extract(Path dump, Path target) throws IOException, XMLStreamException {
+        // The JDK caps the total size of XML text to stop attacks. This file is trusted and large.
+        System.setProperty("jdk.xml.totalEntitySizeLimit", "0");
+        System.setProperty("jdk.xml.maxGeneralEntitySizeLimit", "0");
+        System.setProperty("jdk.xml.entityExpansionLimit", "0");
         XMLInputFactory factory = XMLInputFactory.newInstance();
         factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
         factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);

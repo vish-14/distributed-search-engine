@@ -81,13 +81,15 @@ final class Coordinator implements Backend {
     /** Any document in the global top k is also in the top k of its own shard. */
     private static SearchResult merge(Iterable<SearchResult> results, int k) {
         long total = 0;
+        boolean exact = true;
         List<Hit> hits = new ArrayList<>();
         for (SearchResult result : results) {
             total += result.totalHits();
+            exact &= result.totalIsExact();
             hits.addAll(result.hits());
         }
         hits.sort(BEST_FIRST);
-        return new SearchResult(total, List.copyOf(hits.subList(0, Math.min(k, hits.size()))));
+        return new SearchResult(total, exact, List.copyOf(hits.subList(0, Math.min(k, hits.size()))));
     }
 
     @Override public void add(List<Document> documents) throws IOException {

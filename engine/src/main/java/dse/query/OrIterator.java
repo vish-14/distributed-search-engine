@@ -4,6 +4,7 @@ import java.util.List;
 
 /**
  * Matches documents that match any child. The score is the sum over the children that match.
+ * Used inside larger queries; {@link MaxScoreIterator} handles an OR at the top.
  * Finds the minimum with a plain loop: queries have few terms, so a heap would not pay off.
  */
 final class OrIterator implements ScoredIterator {
@@ -34,6 +35,12 @@ final class OrIterator implements ScoredIterator {
         for (ScoredIterator child : children) {
             if (child.doc() == doc) sum += child.score();
         }
+        return sum;
+    }
+
+    @Override public double maxScore() {
+        double sum = 0;
+        for (ScoredIterator child : children) sum += child.maxScore();
         return sum;
     }
 

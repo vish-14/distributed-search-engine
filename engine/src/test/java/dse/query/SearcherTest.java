@@ -60,9 +60,25 @@ class SearcherTest {
     @Test void unknownTermsAndEmptyQueriesMatchNothing() {
         List<Leaf> leaves = leaves(THREE_DOCS);
         for (String text : List.of("missing", "fast AND missing", "\"fast missing\"", "&")) {
-            assertEquals(new SearchResult(0, List.of()), search(leaves, QueryParser.parse(text), 10, Similarity.BM25));
+            assertEquals(new SearchResult(0, true, List.of()), search(leaves, QueryParser.parse(text), 10, Similarity.BM25));
         }
         assertEquals(2, search(leaves, QueryParser.parse("fast OR missing"), 10, Similarity.BM25).totalHits());
+    }
+
+    @Test void maxScoreSkipsDocumentsButKeepsTheTopK() {
+        List<Document> documents = new ArrayList<>();
+        for (int i = 0; i < 1_000; i++) documents.add(new Document("d" + i, "", i % 100 == 0 ? "the rare" : "the"));
+        Query query = QueryParser.parse("the rare");
+        SearchResult result = search(leaves(documents), query, 5, Similarity.BM25);
+        new BruteForce(documents).check(query, 5, result);
+        assertEquals(List.of("d0", "d100", "d200", "d300", "d400"), result.hits().stream().map(Hit::id).toList());
+        assertEquals(false, result.totalIsExact());
+        // All of d0..d400 are visited until five documents with "rare" fill the heap. After that
+        // only the five remaining ones with "rare" are.
+        assertEquals(401 + 5, result.totalHits());
+
+        // TF-IDF has no upper bound, so it must still visit everything.
+        assertEquals(1_000, search(leaves(documents), query, 5, Similarity.TF_IDF).totalHits());
     }
 
     @Test void randomQueriesMatchABruteForceScan() {

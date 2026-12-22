@@ -18,6 +18,9 @@ public final class Searcher {
     /** A leaf and its deleted documents. The bit set must not change once it is in a Leaf. */
     public record Leaf(LeafIndex index, BitSet deleted) {}
 
+    /** Only for measuring what MaxScore is worth: -Ddse.exhaustive=true scores every match. */
+    private static final boolean EXHAUSTIVE = Boolean.getBoolean("dse.exhaustive");
+
     private Searcher() {}
 
     /** Collection numbers for these terms. Deleted documents count until a merge removes them. */
@@ -41,15 +44,20 @@ public final class Searcher {
                                       Similarity similarity, CollectionStats stats) {
         TopK top = new TopK(k);
         long matches = 0;
+        boolean exact = true;
         int base = 0;  // leaf documents are numbered from 0, so shift them to be unique
         for (Leaf leaf : leaves) {
-            ScoredIterator it = iterator(query, leaf.index(), similarity, stats);
+            ScoredIterator it = rootIterator(query, leaf.index(), similarity, stats);
             if (it != null) {
+                MaxScoreIterator pruning = it instanceof MaxScoreIterator m ? m : null;
+                if (pruning != null) pruning.setMinScore(top.minScore());
                 for (int doc = it.next(); doc != DocIterator.NO_MORE_DOCS; doc = it.next()) {
                     if (leaf.deleted().get(doc)) continue;
                     matches++;
                     top.offer(base + doc, it.score());
+                    if (pruning != null) pruning.setMinScore(top.minScore());
                 }
+                if (pruning != null) exact &= pruning.visitedAllMatches();
             }
             base += leaf.index().docCount();
         }
@@ -58,7 +66,7 @@ public final class Searcher {
             StoredDoc d = storedDoc(leaves, entry.doc());
             hits.add(new SearchResult.Hit(d.id(), d.title(), d.snippet(), entry.score()));
         }
-        return new SearchResult(matches, hits);
+        return new SearchResult(matches, exact, hits);
     }
 
     private static StoredDoc storedDoc(List<Leaf> leaves, int doc) {
@@ -67,6 +75,16 @@ public final class Searcher {
             doc -= leaf.index().docCount();
         }
         throw new IllegalStateException("document number out of range");
+    }
+
+    /** An OR at the top of the query can skip documents; everything else runs in full. */
+    private static ScoredIterator rootIterator(Query query, LeafIndex leaf, Similarity similarity,
+                                               CollectionStats stats) {
+        if (query instanceof Query.Or or && !EXHAUSTIVE) {
+            List<ScoredIterator> children = children(or.children(), leaf, similarity, stats);
+            return children.isEmpty() ? null : new MaxScoreIterator(children);
+        }
+        return iterator(query, leaf, similarity, stats);
     }
 
     /** Builds the iterator tree for one leaf, or returns null if nothing in it can match. */
@@ -110,6 +128,6 @@ public final class Searcher {
         if (postings == null) return null;
         // A shard may gain a term after the shared numbers were collected; never divide by zero.
         long df = Math.max(1, stats.docFreq(term));
-        return new TermIterator(postings, similarity.scorer(df, stats), leaf);
+        return new TermIterator(postings, similarity.scorer(df, stats), similarity.maxScore(df, stats), leaf);
     }
 }

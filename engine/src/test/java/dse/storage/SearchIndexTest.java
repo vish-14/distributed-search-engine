@@ -190,7 +190,7 @@ class SearchIndexTest {
 
     @Test void cacheKeepsTheMostRecentlyUsed() {
         QueryCache cache = new QueryCache(2);
-        SearchResult result = new SearchResult(0, List.of());
+        SearchResult result = new SearchResult(0, true, List.of());
         List<QueryCache.Key> keys = new ArrayList<>();
         for (String term : List.of("a", "b", "c")) {
             keys.add(new QueryCache.Key(0, new Query.Term(term), 10, Similarity.BM25, null));

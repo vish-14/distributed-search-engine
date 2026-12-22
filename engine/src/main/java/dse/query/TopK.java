@@ -37,6 +37,11 @@ final class TopK {
         }
     }
 
+    /** The score a new document has to beat, or minus infinity while there is still room. */
+    double minScore() {
+        return size < k ? Double.NEGATIVE_INFINITY : scores[0];
+    }
+
     /** Empties the heap and returns the entries, best first. */
     List<Entry> drain() {
         List<Entry> out = new ArrayList<>(size);

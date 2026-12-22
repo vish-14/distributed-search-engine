@@ -30,6 +30,12 @@ final class AndIterator implements ScoredIterator {
         return intersection.advance(target);
     }
 
+    @Override public double maxScore() {
+        double sum = 0;
+        for (ScoredIterator child : children) sum += child.maxScore();
+        return sum;
+    }
+
     @Override public long cost() {
         return intersection.cost();
     }

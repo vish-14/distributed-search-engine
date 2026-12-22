@@ -24,8 +24,8 @@ final class ResultsPage {
         if (!response.failedShards().isEmpty()) {
             out.append(message("Partial results: " + response.failedShards().size() + " shard(s) did not answer."));
         }
-        out.append(String.format(Locale.ROOT, "<p><small>%d matches in %.1f ms</small></p>\n<ol>\n",
-                response.result().totalHits(), tookMs));
+        out.append(String.format(Locale.ROOT, "<p><small>%s%d matches in %.1f ms</small></p>\n<ol>\n",
+                response.result().totalIsExact() ? "" : "at least ", response.result().totalHits(), tookMs));
         for (Hit hit : response.result().hits()) {
             String title = hit.title().isEmpty() ? hit.id() : hit.title();
             out.append(String.format(Locale.ROOT, "<li><b>%s</b> <small>%.3f</small><br>%s</li>\n",

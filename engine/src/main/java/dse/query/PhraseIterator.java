@@ -56,6 +56,12 @@ final class PhraseIterator implements ScoredIterator {
         return sum;
     }
 
+    @Override public double maxScore() {
+        double sum = 0;
+        for (TermIterator term : terms) sum += term.maxScore();
+        return sum;
+    }
+
     @Override public long cost() {
         return intersection.cost();
     }

@@ -23,6 +23,7 @@ import org.apache.lucene.search.IndexSearcher;
 import org.apache.lucene.search.PhraseQuery;
 import org.apache.lucene.search.ScoreDoc;
 import org.apache.lucene.search.TermQuery;
+import org.apache.lucene.search.TotalHits;
 import org.apache.lucene.search.similarities.BM25Similarity;
 import org.apache.lucene.store.FSDirectory;
 
@@ -70,7 +71,7 @@ final class LuceneIndex implements Closeable {
             Document d = searcher.storedFields().document(scoreDoc.doc);
             hits.add(new SearchResult.Hit(d.get("id"), d.get("title"), d.get("snippet"), scoreDoc.score));
         }
-        return new SearchResult(top.totalHits.value, hits);
+        return new SearchResult(top.totalHits.value, top.totalHits.relation == TotalHits.Relation.EQUAL_TO, hits);
     }
 
     private static org.apache.lucene.search.Query convert(Query query) {

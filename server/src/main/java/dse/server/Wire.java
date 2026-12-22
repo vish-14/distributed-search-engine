@@ -28,7 +28,7 @@ final class Wire {
         for (Hit hit : result.hits()) {
             hits.add(Map.of("id", hit.id(), "title", hit.title(), "snippet", hit.snippet(), "score", hit.score()));
         }
-        return Map.of("totalHits", result.totalHits(), "hits", hits);
+        return Map.of("totalHits", result.totalHits(), "totalIsExact", result.totalIsExact(), "hits", hits);
     }
 
     static SearchResult searchResult(Object json) {
@@ -37,7 +37,7 @@ final class Wire {
             hits.add(new Hit(string(field(hit, "id")), string(field(hit, "title")), string(field(hit, "snippet")),
                     ((Number) field(hit, "score")).doubleValue()));
         }
-        return new SearchResult(number(field(json, "totalHits")), hits);
+        return new SearchResult(number(field(json, "totalHits")), (Boolean) field(json, "totalIsExact"), hits);
     }
 
     static Map<String, Object> toJson(Document d) {
