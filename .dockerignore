@@ -1,0 +1,5 @@
+.git
+.gradle
+.claude
+**/build
+data

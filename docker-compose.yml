@@ -1,0 +1,30 @@
+# docker compose up --build, then open http://localhost:8080
+x-node: &node
+  image: distributed-search-engine
+  build: .
+  command: node --data /data --host 0.0.0.0
+  environment: { JAVA_OPTS: -Xmx256m }
+  healthcheck: { test: wget -qO- http://127.0.0.1:8080/health, interval: 2s, retries: 30 }
+
+services:
+  shard1: { <<: *node, volumes: ["shard1:/data"] }
+  shard2: { <<: *node, volumes: ["shard2:/data"] }
+  shard3: { <<: *node, volumes: ["shard3:/data"] }
+
+  coordinator:
+    <<: *node
+    command: coordinator --host 0.0.0.0 --shards http://shard1:8080,http://shard2:8080,http://shard3:8080
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on:
+      shard1: { condition: service_healthy }
+      shard2: { condition: service_healthy }
+      shard3: { condition: service_healthy }
+
+  # Loads the sample documents once. Loading them again just replaces them.
+  seed:
+    image: distributed-search-engine
+    entrypoint: wget -qO- --post-file /demo/documents.json http://coordinator:8080/documents
+    depends_on:
+      coordinator: { condition: service_healthy }
+
+volumes: { shard1: , shard2: , shard3: }
