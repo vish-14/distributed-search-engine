@@ -1,0 +1,8 @@
+.gradle/
+build/
+.idea/
+*.iml
+.claude/
+# datasets and generated indexes: see README for how to fetch them
+/data/
+*.jfr
