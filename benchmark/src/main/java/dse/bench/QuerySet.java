@@ -2,12 +2,16 @@ package dse.bench;
 
 import dse.analysis.Analyzer;
 import dse.index.Document;
+import dse.score.CollectionStats;
+import dse.storage.SearchIndex;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Makes 1,200 benchmark queries from random articles, always the same ones for the same corpus.
@@ -48,6 +52,19 @@ final class QuerySet {
             }
         }
         lines.removeIf(line -> line.endsWith("\t"));  // titles without letters or digits
+        Files.write(target, lines);
+        System.out.println(lines.size() + " queries written to " + target);
+    }
+
+    /** The case skip pointers are made for: a word in at most 100 documents AND the word "the". */
+    static void rareAndCommon(SearchIndex index, Path queries, Path target) throws IOException {
+        Set<String> words = new TreeSet<>();
+        for (String line : Files.readAllLines(queries)) {
+            if (line.startsWith("words\t")) words.addAll(List.of(line.substring("words\t".length()).split(" ")));
+        }
+        CollectionStats stats = index.collectionStats(words);
+        List<String> lines = words.stream().filter(w -> stats.docFreq(w) <= 100)
+                .map(w -> "rare AND the\t" + w + " AND the").toList();
         Files.write(target, lines);
         System.out.println(lines.size() + " queries written to " + target);
     }
