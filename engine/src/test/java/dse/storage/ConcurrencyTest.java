@@ -24,7 +24,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 /** Searches and writes while segments are being merged in the background. */
 class ConcurrencyTest {
-    private static final Options MANUAL = new Options(Long.MAX_VALUE, 4, false);
+    private static final Options MANUAL = new Options(Long.MAX_VALUE, 4, false, 0);
 
     @TempDir Path dir;
 
@@ -35,7 +35,7 @@ class ConcurrencyTest {
     @Test void searchesStayConsistentDuringWritesAndMerges() throws Exception {
         // Every batch replaces the same 20 documents, so whole segments die while being merged.
         // A search must always see exactly 20: never a mix of two batches, never a deleted copy.
-        try (SearchIndex index = SearchIndex.open(dir, new Options(Long.MAX_VALUE, 2, true));
+        try (SearchIndex index = SearchIndex.open(dir, new Options(Long.MAX_VALUE, 2, true, 0));
              ExecutorService readers = Executors.newFixedThreadPool(3)) {
             addBatch(index, 0);
             AtomicBoolean done = new AtomicBoolean();
@@ -100,7 +100,7 @@ class ConcurrencyTest {
     }
 
     @Test void backgroundMergesKeepTheSegmentCountSmallAndRemoveOldFiles() throws IOException {
-        try (SearchIndex index = SearchIndex.open(dir, new Options(Long.MAX_VALUE, 4, true))) {
+        try (SearchIndex index = SearchIndex.open(dir, new Options(Long.MAX_VALUE, 4, true, 0))) {
             for (int i = 0; i < 100; i++) {
                 index.add(doc("d" + i, "x"));
                 index.commit();

@@ -33,7 +33,8 @@ final class LocalBackend implements Backend {
     @Override public Map<String, Object> stats() {
         SearchIndex.Stats s = index.stats();
         return Map.of("documents", s.liveDocs(), "deletedDocuments", s.deletedDocs(),
-                "segments", s.segments(), "sizeInBytes", s.sizeInBytes());
+                "segments", s.segments(), "sizeInBytes", s.sizeInBytes(),
+                "cacheHits", s.cacheHits(), "cacheMisses", s.cacheMisses());
     }
 
     @Override public String health() {

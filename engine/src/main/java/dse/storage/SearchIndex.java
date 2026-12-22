@@ -43,12 +43,14 @@ public final class SearchIndex implements Closeable {
      * @param memoryLimitBytes buffer size at which a segment is written without waiting for commit()
      * @param mergeFactor      how many segments of similar size trigger a merge
      * @param backgroundMerges false in tests that need full control over the segments
+     * @param cacheEntries     how many query results to remember, 0 to turn the cache off
      */
-    public record Options(long memoryLimitBytes, int mergeFactor, boolean backgroundMerges) {
-        public static final Options DEFAULT = new Options(64L << 20, 8, true);
+    public record Options(long memoryLimitBytes, int mergeFactor, boolean backgroundMerges, int cacheEntries) {
+        public static final Options DEFAULT = new Options(64L << 20, 8, true, 1000);
     }
 
-    public record Stats(long liveDocs, long deletedDocs, int segments, long sizeInBytes, long generation) {}
+    public record Stats(long liveDocs, long deletedDocs, int segments, long sizeInBytes, long generation,
+                        long cacheHits, long cacheMisses) {}
 
     private static final System.Logger LOG = System.getLogger(SearchIndex.class.getName());
     private static final String DELETES_EXTENSION = ".del";
@@ -59,6 +61,8 @@ public final class SearchIndex implements Closeable {
     private final ExecutorService merger =
             Executors.newSingleThreadExecutor(Thread.ofPlatform().name("merger").daemon().factory());
     private final ReentrantLock mergeLock = new ReentrantLock();  // one merge at a time
+
+    private final QueryCache cache;
 
     private volatile Snapshot snapshot;
 
@@ -80,6 +84,7 @@ public final class SearchIndex implements Closeable {
         if (options.mergeFactor() < 2) throw new IllegalArgumentException("mergeFactor must be at least 2");
         this.directory = Files.createDirectories(directory);
         this.options = options;
+        this.cache = new QueryCache(options.cacheEntries());
         this.lockFile = lock(directory);
         List<Segment> segments = new ArrayList<>();
         try {
@@ -137,20 +142,25 @@ public final class SearchIndex implements Closeable {
     // ---- searching ----
 
     public SearchResult search(Query query, int k, Similarity similarity) {
-        Snapshot current = acquire();
-        try {
-            CollectionStats stats = Searcher.stats(current.leaves, query.distinctTerms());
-            return Searcher.search(current.leaves, query, k, similarity, stats);
-        } finally {
-            current.release();
-        }
+        return search(query, k, similarity, null);
     }
 
-    /** Search with collection numbers supplied by the caller: how a shard gives global scores. */
+    /**
+     * Searches with collection numbers supplied by the caller, which is how a shard gives global
+     * scores. If {@code stats} is null, this index's own numbers are used.
+     */
     public SearchResult search(Query query, int k, Similarity similarity, CollectionStats stats) {
         Snapshot current = acquire();
         try {
-            return Searcher.search(current.leaves, query, k, similarity, stats);
+            QueryCache.Key key = new QueryCache.Key(current.generation, query, k, similarity, stats);
+            if (options.cacheEntries() > 0) {
+                SearchResult cached = cache.get(key);
+                if (cached != null) return cached;
+            }
+            CollectionStats used = stats != null ? stats : Searcher.stats(current.leaves, query.distinctTerms());
+            SearchResult result = Searcher.search(current.leaves, query, k, similarity, used);
+            if (options.cacheEntries() > 0) cache.put(key, result);
+            return result;
         } finally {
             current.release();
         }
@@ -176,7 +186,8 @@ public final class SearchIndex implements Closeable {
                 deleted += s.deleted().cardinality();
                 bytes += s.reader().sizeInBytes();
             }
-            return new Stats(live, deleted, current.segments.size(), bytes, current.generation);
+            return new Stats(live, deleted, current.segments.size(), bytes, current.generation,
+                    cache.hits(), cache.misses());
         } finally {
             current.release();
         }

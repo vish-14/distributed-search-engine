@@ -26,7 +26,7 @@ class KillTest {
     /** Child process: writes version 0, 1, 2, ... of ten documents and prints each after commit. */
     public static final class Writer {
         public static void main(String[] args) throws IOException {
-            SearchIndex index = SearchIndex.open(Path.of(args[0]), new Options(Long.MAX_VALUE, 2, true));
+            SearchIndex index = SearchIndex.open(Path.of(args[0]), new Options(Long.MAX_VALUE, 2, true, 0));
             for (int version = Integer.parseInt(args[1]); ; version++) {
                 index.add(new Document("d" + version % IDS, "", "x " + version));
                 index.commit();
@@ -52,7 +52,7 @@ class KillTest {
                 while ((line = out.readLine()) != null) confirmed = Integer.parseInt(line);
             }
 
-            try (SearchIndex index = SearchIndex.open(dir, new Options(Long.MAX_VALUE, 2, false))) {
+            try (SearchIndex index = SearchIndex.open(dir, new Options(Long.MAX_VALUE, 2, false, 0))) {
                 SearchResult result = index.search(QueryParser.parse("x"), 100, Similarity.BM25);
                 assertEquals(IDS, result.totalHits());
                 int newest = -1;

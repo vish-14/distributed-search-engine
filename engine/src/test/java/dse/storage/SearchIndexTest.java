@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class SearchIndexTest {
-    private static final Options MANUAL = new Options(Long.MAX_VALUE, 4, false);
+    private static final Options MANUAL = new Options(Long.MAX_VALUE, 4, false, 100);
 
     @TempDir Path dir;
 
@@ -92,7 +92,7 @@ class SearchIndexTest {
         List<Query> queries = new ArrayList<>();
         for (int q = 0; q < 60; q++) queries.add(BruteForce.randomQuery(random, 2));
 
-        try (SearchIndex index = SearchIndex.open(dir, new Options(100_000, 4, false))) {
+        try (SearchIndex index = SearchIndex.open(dir, new Options(100_000, 4, false, 0))) {
             for (Document d : documents) index.add(d);
             index.commit();
             assertTrue(index.stats().segments() > 5, "expected spills, got " + index.stats());
@@ -172,6 +172,35 @@ class SearchIndexTest {
         byte[] bytes = Files.readAllBytes(dictionary);
         Files.write(dictionary, Arrays.copyOf(bytes, bytes.length - 1));
         assertThrows(IOException.class, () -> SearchIndex.open(dir, MANUAL));
+    }
+
+    @Test void cacheAnswersRepeatsButNeverAfterAChange() throws IOException {
+        try (SearchIndex index = SearchIndex.open(dir, MANUAL)) {
+            index.add(doc("1", "x"));
+            index.commit();
+            ids(index, "x");
+            assertEquals(Set.of("1"), ids(index, "x"));
+            assertEquals(1, index.stats().cacheHits());
+            index.add(doc("2", "x"));
+            index.commit();
+            assertEquals(Set.of("1", "2"), ids(index, "x"));
+            assertEquals(1, index.stats().cacheHits());
+        }
+    }
+
+    @Test void cacheKeepsTheMostRecentlyUsed() {
+        QueryCache cache = new QueryCache(2);
+        SearchResult result = new SearchResult(0, List.of());
+        List<QueryCache.Key> keys = new ArrayList<>();
+        for (String term : List.of("a", "b", "c")) {
+            keys.add(new QueryCache.Key(0, new Query.Term(term), 10, Similarity.BM25, null));
+        }
+        cache.put(keys.get(0), result);
+        cache.put(keys.get(1), result);
+        cache.get(keys.get(0));          // now "b" is the least recently used
+        cache.put(keys.get(2), result);
+        assertEquals(result, cache.get(keys.get(0)));
+        assertEquals(null, cache.get(keys.get(1)));
     }
 
     @Test void aSecondWriterIsRefused() throws IOException {

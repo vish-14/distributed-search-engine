@@ -38,13 +38,28 @@ public final class Main {
                     Latency.everyQuery("Lucene", Path.of(args[2]), q -> index.search(q, K));
                 }
             }
+            case "cache" -> {
+                for (int entries : new int[] {0, 200}) {
+                    try (SearchIndex index = SearchIndex.open(Path.of(args[1]),
+                            new SearchIndex.Options(BUFFER_MB << 20, 8, true, entries))) {
+                        Latency.zipfReplay("warm-up", Path.of(args[2]), 20_000, q -> index.search(q, K, Similarity.BM25));
+                    }
+                    // Reopen, so that the measured run starts with an empty cache but compiled code.
+                    try (SearchIndex index = SearchIndex.open(Path.of(args[1]),
+                            new SearchIndex.Options(BUFFER_MB << 20, 8, true, entries))) {
+                        Latency.zipfReplay("Cache of " + entries + " entries", Path.of(args[2]), 20_000,
+                                q -> index.search(q, K, Similarity.BM25));
+                        System.out.println("hits " + index.stats().cacheHits() + ", misses " + index.stats().cacheMisses());
+                    }
+                }
+            }
             case "scifact" -> SciFact.run(Path.of(args[1]), Files.createTempDirectory("scifact"));
             default -> throw new IllegalArgumentException("unknown command: " + args[0]);
         }
     }
 
     private static SearchIndex open(Path directory) throws IOException {
-        return SearchIndex.open(directory, new SearchIndex.Options(BUFFER_MB << 20, 8, true));
+        return SearchIndex.open(directory, new SearchIndex.Options(BUFFER_MB << 20, 8, true, 0));
     }
 
     private static void build(Path corpus, Path directory) throws IOException {
