@@ -15,12 +15,14 @@ subprojects {
 
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'
-        options.compilerArgs += ['-Xlint:all', '-Werror']
+        options.compilerArgs += ['-Xlint:all,-try', '-Werror']
     }
 
     test {
         useJUnitPlatform()
-        maxParallelForks = 2
+        // Most test time is spent waiting for fsync, so the test classes overlap well.
+        maxParallelForks = 4
+        maxHeapSize = '256m'
         testLogging { events 'passed', 'skipped', 'failed'; exceptionFormat = 'full' }
     }
 }
